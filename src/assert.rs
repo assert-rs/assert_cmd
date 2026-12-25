@@ -789,10 +789,6 @@ where
 pub struct BytesContentOutputPredicate(Cow<'static, [u8]>);
 
 impl BytesContentOutputPredicate {
-    pub(crate) fn new(value: &'static [u8]) -> Self {
-        Self(Cow::from(value))
-    }
-
     pub(crate) fn from_vec(value: Vec<u8>) -> Self {
         Self(Cow::from(value))
     }
@@ -833,11 +829,11 @@ impl IntoOutputPredicate<BytesContentOutputPredicate> for Vec<u8> {
     }
 }
 
-impl IntoOutputPredicate<BytesContentOutputPredicate> for &'static [u8] {
+impl IntoOutputPredicate<BytesContentOutputPredicate> for &[u8] {
     type Predicate = BytesContentOutputPredicate;
 
     fn into_output(self) -> Self::Predicate {
-        Self::Predicate::new(self)
+        Self::Predicate::from_vec(self.to_vec())
     }
 }
 
@@ -866,11 +862,6 @@ pub struct StrContentOutputPredicate(
 );
 
 impl StrContentOutputPredicate {
-    pub(crate) fn from_str(value: &'static str) -> Self {
-        let pred = predicates::str::diff(value).from_utf8();
-        Self(pred)
-    }
-
     pub(crate) fn from_string(value: String) -> Self {
         let pred = predicates::str::diff(value).from_utf8();
         Self(pred)
@@ -920,11 +911,11 @@ impl IntoOutputPredicate<StrContentOutputPredicate> for String {
     }
 }
 
-impl IntoOutputPredicate<StrContentOutputPredicate> for &'static str {
+impl IntoOutputPredicate<StrContentOutputPredicate> for &str {
     type Predicate = StrContentOutputPredicate;
 
     fn into_output(self) -> Self::Predicate {
-        Self::Predicate::from_str(self)
+        Self::Predicate::from_string(self.to_owned())
     }
 }
 
@@ -1197,6 +1188,14 @@ mod test {
     }
 
     #[test]
+    fn into_output_from_borrowed_bytes() {
+        let bytes = b"Hello".to_vec();
+        let pred = convert_output(bytes.as_slice());
+        drop(bytes);
+        assert!(pred.eval(b"Hello" as &[u8]));
+    }
+
+    #[test]
     fn into_output_from_bytes() {
         let pred = convert_output(b"Hello" as &[u8]);
         assert!(pred.eval(b"Hello" as &[u8]));
@@ -1205,6 +1204,14 @@ mod test {
     #[test]
     fn into_output_from_vec() {
         let pred = convert_output(vec![b'H', b'e', b'l', b'l', b'o']);
+        assert!(pred.eval(b"Hello" as &[u8]));
+    }
+
+    #[test]
+    fn into_output_from_borrowed_str() {
+        let string = "Hello".to_owned();
+        let pred = convert_output(string.as_str());
+        drop(string);
         assert!(pred.eval(b"Hello" as &[u8]));
     }
 
